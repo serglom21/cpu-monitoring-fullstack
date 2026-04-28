@@ -1,0 +1,17 @@
+{
+  "name": "todo-reorder-backend",
+  "version": "1.0.0",
+  "description": "Todo reorder demo backend with Sentry custom spans and metrics",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "@sentry/node": "^8.0.0",
+    "@sentry/profiling-node": "^8.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

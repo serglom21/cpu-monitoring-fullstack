@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# environment — never commit real DSNs or secrets
+.env
+.env.local
+.env.*.local
+
+# build output
+frontend/dist/
+backend/dist/
+
+# logs
+*.log
+npm-debug.log*
+
+# editor
+.DS_Store
+.vscode/
+.idea/

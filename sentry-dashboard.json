@@ -1,0 +1,514 @@
+{
+  "title": "Todo Reorder — CPU & Performance",
+  "period": "24h",
+  "utc": false,
+  "filters": {},
+  "widgets": [
+
+    {
+      "title": "Total Reorders (24 h)",
+      "description": "Count of root todo.reorder spans — every reorder attempt, success or failure.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 0, "y": 0, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["count()"],
+          "aggregates": ["count()"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Concurrent Conflicts (24 h)",
+      "description": "Reorders rejected because the client submitted a stale version. High count = heavy concurrent usage or slow clients.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 2, "y": 0, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["count()"],
+          "aggregates": ["count()"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.conflict_check conflict_detected:true",
+          "orderby": ""
+        }
+      ],
+      "thresholds": {
+        "max_values": { "max1": 10, "max2": 50 },
+        "preferred_polarity": "-"
+      }
+    },
+
+    {
+      "title": "p95 Reorder Duration",
+      "description": "Root todo.reorder span p95. This is what causes lag when the page has many nodes — target < 500 ms.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 4, "y": 0, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        }
+      ],
+      "thresholds": {
+        "max_values": { "max1": 300, "max2": 600 },
+        "preferred_polarity": "-"
+      }
+    },
+
+    {
+      "title": "Reorder Duration — Percentile Breakdown",
+      "description": "p50 / p75 / p95 / p99 of the root span over time. Rising p99 without rising p50 points to outlier lists with unusually many nodes.",
+      "displayType": "line",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 10,
+      "layout": { "x": 0, "y": 2, "w": 4, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "p50",
+          "fields": ["p50(span.duration)"],
+          "aggregates": ["p50(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "p75",
+          "fields": ["p75(span.duration)"],
+          "aggregates": ["p75(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "p99",
+          "fields": ["p99(span.duration)"],
+          "aggregates": ["p99(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Frontend Drag → Confirmed Round-Trip",
+      "description": "ui.todo.drag span duration as experienced by the user. This is the lag they feel — it's the sum of network + backend + React re-render.",
+      "displayType": "area",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 5,
+      "layout": { "x": 4, "y": 2, "w": 2, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "p50",
+          "fields": ["p50(span.duration)"],
+          "aggregates": ["p50(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:ui.todo.drag",
+          "orderby": ""
+        },
+        {
+          "name": "p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:ui.todo.drag",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Hierarchy Validation Duration Over Time",
+      "description": "avg + p95 of the validate_hierarchy span — the step that does a full SHA-256 tree walk on every node. This is the root cause of reorder lag at scale.",
+      "displayType": "area",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 5,
+      "layout": { "x": 0, "y": 5, "w": 4, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "avg",
+          "fields": ["avg(span.duration)"],
+          "aggregates": ["avg(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.validate_hierarchy",
+          "orderby": ""
+        },
+        {
+          "name": "p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.validate_hierarchy",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "React Re-render After Reorder",
+      "description": "ui.todo.render span duration — how long React takes to repaint after a successful reorder. High values here mean the virtual DOM diff is slow, not the backend.",
+      "displayType": "line",
+      "widgetType": "spans",
+      "interval": "5m",
+      "layout": { "x": 4, "y": 5, "w": 2, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "p95 render",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:ui.todo.render",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Time Spent by Workflow Step",
+      "description": "avg(span.duration) per backend span op — grouped by span.op so each bar = one sub-step. The tallest bar is where optimisation has the highest ROI. normalise and validate_hierarchy should dominate.",
+      "displayType": "bar",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 10,
+      "layout": { "x": 0, "y": 8, "w": 6, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "avg duration",
+          "fields": ["avg(span.duration)", "span.op"],
+          "aggregates": ["avg(span.duration)"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder.*",
+          "orderby": "-avg(span.duration)"
+        }
+      ]
+    },
+
+    {
+      "title": "Reorder Volume — Success vs Conflict",
+      "description": "Two series on the same chart: total reorders vs conflict-rejected ones. A widening gap during peak hours signals a need for real-time version push (e.g. WebSocket).",
+      "displayType": "bar",
+      "widgetType": "spans",
+      "interval": "30m",
+      "limit": 10,
+      "layout": { "x": 0, "y": 11, "w": 4, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "All reorders",
+          "fields": ["count()"],
+          "aggregates": ["count()"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "Conflicts",
+          "fields": ["count()"],
+          "aggregates": ["count()"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.conflict_check conflict_detected:true",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Conflict Rate Over Time",
+      "description": "Count of conflict_check spans where conflict_detected:true. Sustained elevation means clients hold stale versions too long.",
+      "displayType": "line",
+      "widgetType": "spans",
+      "interval": "30m",
+      "limit": 5,
+      "layout": { "x": 4, "y": 11, "w": 2, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "conflicts",
+          "fields": ["count()"],
+          "aggregates": ["count()"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.conflict_check conflict_detected:true",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Reorder Sub-step Duration Profile",
+      "description": "avg + p95 per sub-step span op — sorted slowest first. Directly answers: which step should be optimised first?",
+      "displayType": "table",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 10,
+      "layout": { "x": 0, "y": 14, "w": 3, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["span.op", "avg(span.duration)", "p95(span.duration)", "count()"],
+          "aggregates": ["avg(span.duration)", "p95(span.duration)", "count()"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder.*",
+          "orderby": "-p95(span.duration)"
+        }
+      ]
+    },
+
+    {
+      "title": "Frontend vs Backend — Span Count by Op",
+      "description": "count() grouped by span.op across all todo + ui spans. Confirms both frontend and backend instrumentation is firing — if a row is missing, a span is being dropped.",
+      "displayType": "table",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 10,
+      "layout": { "x": 3, "y": 14, "w": 3, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["span.op", "count()", "avg(span.duration)"],
+          "aggregates": ["count()", "avg(span.duration)"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder* OR span.op:ui.todo.*",
+          "orderby": "-count()"
+        }
+      ]
+    },
+
+    {
+      "title": "All Reorder Span Operations — Duration Table",
+      "description": "avg + p95 + count per span.op across every sub-step. Click any row to jump to matching traces and see the full waterfall.",
+      "displayType": "table",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 20,
+      "layout": { "x": 0, "y": 17, "w": 6, "h": 4, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["span.op", "avg(span.duration)", "p95(span.duration)", "count()"],
+          "aggregates": ["avg(span.duration)", "p95(span.duration)", "count()"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder* OR span.op:ui.todo.*",
+          "orderby": "-avg(span.duration)"
+        }
+      ]
+    },
+
+    {
+      "title": "Root Reorder Span — p50 / p95 Trend",
+      "description": "span.duration for the todo.reorder root span over time. A gap opening between p50 and p95 indicates that a subset of users hit a slow code path — investigate by filtering traces on high node_count.",
+      "displayType": "line",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 5,
+      "layout": { "x": 0, "y": 21, "w": 4, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "p50",
+          "fields": ["p50(span.duration)"],
+          "aggregates": ["p50(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "Full Pipeline: Backend vs Frontend Latency",
+      "description": "Side-by-side: todo.reorder (backend) vs ui.todo.drag (what the user feels). The delta between them is pure network latency.",
+      "displayType": "line",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 5,
+      "layout": { "x": 4, "y": 21, "w": 2, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "backend p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        },
+        {
+          "name": "frontend p95",
+          "fields": ["p95(span.duration)"],
+          "aggregates": ["p95(span.duration)"],
+          "columns": [],
+          "conditions": "span.op:ui.todo.drag",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "p95 CPU Cost — Hierarchy Validation",
+      "description": "p95 of cpu_delta_ms on validate_hierarchy — actual CPU cycles consumed by the SHA-256 full tree walk, measured via process.cpuUsage(). Excludes GC and event-loop jitter. Target < 5 ms.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 0, "y": 24, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["p95(cpu_delta_ms)"],
+          "aggregates": ["p95(cpu_delta_ms)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.validate_hierarchy",
+          "orderby": ""
+        }
+      ],
+      "thresholds": {
+        "max_values": { "max1": 5, "max2": 20 },
+        "preferred_polarity": "-"
+      }
+    },
+
+    {
+      "title": "p95 CPU Cost — Position Normalisation",
+      "description": "p95 of cpu_delta_ms on the normalise step — CPU time to recompute gap-free positions. Rises proportionally with node count. Target < 3 ms.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 2, "y": 24, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["p95(cpu_delta_ms)"],
+          "aggregates": ["p95(cpu_delta_ms)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.normalise",
+          "orderby": ""
+        }
+      ],
+      "thresholds": {
+        "max_values": { "max1": 3, "max2": 10 },
+        "preferred_polarity": "-"
+      }
+    },
+
+    {
+      "title": "avg CPU Cost — Full Reorder",
+      "description": "avg cpu_delta_ms on the root todo.reorder span — total CPU cycles consumed end-to-end. Rising mean = growing list size or a new expensive code path.",
+      "displayType": "big_number",
+      "widgetType": "spans",
+      "interval": "1h",
+      "layout": { "x": 4, "y": 24, "w": 2, "h": 2, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["avg(cpu_delta_ms)"],
+          "aggregates": ["avg(cpu_delta_ms)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder",
+          "orderby": ""
+        }
+      ],
+      "thresholds": {
+        "max_values": { "max1": 20, "max2": 60 },
+        "preferred_polarity": "-"
+      }
+    },
+
+    {
+      "title": "CPU Cost per Step — avg(cpu_delta_ms)",
+      "description": "avg(cpu_delta_ms) grouped by span.op — OS-measured CPU time per sub-step via process.cpuUsage(). The tallest bar is the highest-ROI optimisation target. validate_hierarchy should dominate.",
+      "displayType": "bar",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 10,
+      "layout": { "x": 0, "y": 26, "w": 4, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "avg cpu_delta_ms",
+          "fields": ["avg(cpu_delta_ms)", "span.op"],
+          "aggregates": ["avg(cpu_delta_ms)"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder.*",
+          "orderby": "-avg(cpu_delta_ms)"
+        }
+      ]
+    },
+
+    {
+      "title": "CPU Cost Trend — Expensive Steps",
+      "description": "avg(cpu_delta_ms) over time for the two most CPU-intensive steps. validate_hierarchy (SHA-256 tree walk) vs normalise (position recomputation). A rising gap between them signals the hash walk is scaling worse than the write simulation.",
+      "displayType": "area",
+      "widgetType": "spans",
+      "interval": "5m",
+      "limit": 5,
+      "layout": { "x": 4, "y": 26, "w": 2, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "validate hierarchy",
+          "fields": ["avg(cpu_delta_ms)"],
+          "aggregates": ["avg(cpu_delta_ms)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.validate_hierarchy",
+          "orderby": ""
+        },
+        {
+          "name": "normalise positions",
+          "fields": ["avg(cpu_delta_ms)"],
+          "aggregates": ["avg(cpu_delta_ms)"],
+          "columns": [],
+          "conditions": "span.op:todo.reorder.normalise",
+          "orderby": ""
+        }
+      ]
+    },
+
+    {
+      "title": "CPU Cost per Step — p95 Table",
+      "description": "p95 + avg + count of cpu_delta_ms per sub-step, sorted worst-first. OS-measured CPU time via process.cpuUsage() — this table directly answers: which step burns the most CPU?",
+      "displayType": "table",
+      "widgetType": "spans",
+      "interval": "1h",
+      "limit": 10,
+      "layout": { "x": 0, "y": 29, "w": 6, "h": 3, "minH": 2 },
+      "queries": [
+        {
+          "name": "",
+          "fields": ["span.op", "avg(cpu_delta_ms)", "p95(cpu_delta_ms)", "count()"],
+          "aggregates": ["avg(cpu_delta_ms)", "p95(cpu_delta_ms)", "count()"],
+          "columns": ["span.op"],
+          "conditions": "span.op:todo.reorder.*",
+          "orderby": "-p95(cpu_delta_ms)"
+        }
+      ]
+    }
+
+  ]
+}
